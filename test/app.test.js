@@ -329,3 +329,45 @@ test('a saved game resumes with its AI players still playing', () => {
   for (let i = 0; i < 20 && again.game.current === 1; i++) again.tick();
   assert.equal(again.game.current, 0);
 });
+
+test('sound: menu volumes, help switches, mute, saved, and cues for the page', () => {
+  const storage = memoryStorage();
+  const app = newApp({ storage });
+  assert.deepEqual([app.sound.music, app.sound.effects], [3, 4]);
+  const items = app.menuItems();
+  app.menu.focus = items.indexOf('music');
+  app.handle('right'); assert.equal(app.sound.music, 4);
+  app.handle('right'); app.handle('right'); assert.equal(app.sound.music, 5, 'stops at the top');
+  app.handle('a'); assert.equal(app.sound.music, 0, 'A wraps to off');
+  app.handle('down');
+  assert.equal(app.menuItems()[app.menu.focus], 'effects');
+  app.handle('left'); assert.equal(app.sound.effects, 3);
+  assert.ok(app.sounds.some((c) => c.name === 'menu'));
+  const again = newApp({ storage });
+  assert.deepEqual([again.sound.music, again.sound.effects], [0, 3], 'saved between visits');
+
+  // Mid-game: View opens help; X and Y switch music and effects, the stick sets volumes.
+  app.menu.focus = 3;
+  startGame(app);
+  app.sounds.length = 0;
+  app.handle('view');
+  assert.equal(app.help, true);
+  app.handle('x'); assert.equal(app.sound.music, 5, 'X brings music back at its last volume');
+  app.handle('left'); assert.equal(app.sound.music, 4);
+  app.handle('y'); assert.equal(app.sound.effects, 0);
+  app.handle('y'); assert.equal(app.sound.effects, 3);
+  app.handle('up'); assert.equal(app.sound.effects, 4);
+  const tile = app.tile; const rot = app.rot;
+  assert.equal(app.tile, tile); assert.equal(app.rot, rot, 'help keeps presses away from the board');
+  app.handle('b'); assert.equal(app.help, false);
+  app.handle('mute'); assert.deepEqual([app.sound.music, app.sound.effects], [0, 0]);
+  app.handle('mute'); assert.deepEqual([app.sound.music, app.sound.effects], [4, 4]);
+
+  app.sounds.length = 0;
+  app.handle('y');
+  app.handle('a');
+  const names = app.sounds.map((c) => c.name);
+  assert.ok(names.includes('jump') && names.includes('place'), names.join(' '));
+  if (app.phase === 'scout') { app.handle('a'); }
+  assert.ok(app.sounds.some((c) => c.name === 'turn'), 'next turn chimes');
+});

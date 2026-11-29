@@ -4,7 +4,8 @@
  * It holds no DOM code; ui.js turns its state into pictures and feeds it
  * actions from controllers, the keyboard and the pointer.
  *
- * Actions: up down left right a b x y lb rb lt rt view
+ * Actions: up down left right a b x y lb rb lt rt view mute
+ * Sounds the page should play are queued in app.sounds (see cue()).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./engine.js'), require('./ai.js'));
@@ -14,6 +15,9 @@
 
   const SAVE_KEY = 'mesa-trails-save-v1';
   const SETUP_KEY = 'mesa-trails-setup-v1';
+  const SOUND_KEY = 'mesa-trails-sound-v1';
+  const SOUND_MAX = 5;
+  const SOUND_DEFAULT = { music: 3, effects: 4 };
   const SEAT_TYPES = ['human', 'easy', 'medium', 'hard'];
   const MAX_NAME = 12;
   const NAME_CHAR = /^[\p{L}\p{N} '.-]$/u;
@@ -71,6 +75,20 @@
     this.aiDelays = o.aiDelays || AI_DELAYS;
     this.aiPlan = null;
     this.aiAt = 0;
+    this.sound = loadSound(this.storage);
+    this.sounds = [];
+  }
+
+  function loadSound(storage) {
+    const sound = Object.assign({}, SOUND_DEFAULT, { musicWas: SOUND_DEFAULT.music, effectsWas: SOUND_DEFAULT.effects });
+    if (!storage) return sound;
+    try {
+      const saved = JSON.parse(storage.getItem(SOUND_KEY));
+      ['music', 'effects', 'musicWas', 'effectsWas'].forEach((k) => {
+        if (saved && Number.isInteger(saved[k]) && saved[k] >= 0 && saved[k] <= SOUND_MAX) sound[k] = saved[k];
+      });
+    } catch (e) { /* no saved sound settings */ }
+    return sound;
   }
 
   function cleanName(text) {
@@ -96,7 +114,47 @@
   App.prototype.menuItems = function () {
     const items = ['players', 'length', 'pads', 'start'];
     if (this.hasSave()) items.push('continue');
+    items.push('music', 'effects');
     return items;
+  };
+
+  // Queue a sound for the page to play (the app itself has no audio code).
+  App.prototype.cue = function (name, arg) {
+    this.sounds.push({ name, arg });
+    if (this.sounds.length > 12) this.sounds.shift();
+  };
+
+  App.prototype.saveSound = function () {
+    if (!this.storage) return;
+    try { this.storage.setItem(SOUND_KEY, JSON.stringify(this.sound)); } catch (e) { /* ignore */ }
+  };
+
+  // Music or effects volume, 0 (off) to 5.
+  App.prototype.setVolume = function (kind, level) {
+    const v = Math.max(0, Math.min(SOUND_MAX, level));
+    this.sound[kind] = v;
+    if (v > 0) this.sound[kind + 'Was'] = v;
+    this.saveSound();
+  };
+
+  // Off, or back to the last volume it had.
+  App.prototype.toggleVolume = function (kind) {
+    this.setVolume(kind, this.sound[kind] > 0 ? 0 : (this.sound[kind + 'Was'] || SOUND_DEFAULT[kind]));
+  };
+
+  // Everything off, or everything back on.
+  App.prototype.toggleMute = function () {
+    const on = this.sound.music > 0 || this.sound.effects > 0;
+    if (on) {
+      this.sound.music = 0;
+      this.sound.effects = 0;
+      this.saveSound();
+    } else {
+      this.setVolume('music', this.sound.musicWas || SOUND_DEFAULT.music);
+      this.setVolume('effects', this.sound.effectsWas || SOUND_DEFAULT.effects);
+      this.cue('select');
+    }
+    this.toast(on ? 'Sound off' : 'Sound on');
   };
 
   App.prototype.hasSave = function () {
@@ -131,9 +189,10 @@
   };
 
   App.prototype.handle = function (action, pad) {
+    if (action === 'mute') return this.toggleMute();
     if (this.editor) return this.handleEditor(action);
-    if (action === 'view') { this.help = !this.help; return; }
-    if (this.help && (action === 'b' || action === 'a')) { this.help = false; return; }
+    if (action === 'view') { this.help = !this.help; this.cue(this.help ? 'help' : 'back'); return; }
+    if (this.help) return this.handleHelp(action);
     switch (this.screen) {
       case 'title': return this.handleTitle(action);
       case 'setup': return this.handleSetup(action);
@@ -146,6 +205,7 @@
         }
         if (!this.mayAct(pad)) {
           this.toast("It's " + this.player().name + "'s turn: use their controller");
+          this.cue('bad');
           return;
         }
         return this.phase === 'place' ? this.handlePlace(action) : this.handleScout(action);
@@ -154,20 +214,44 @@
     }
   };
 
+  // The help screen also holds the sound switches, so they can be reached mid-game.
+  App.prototype.handleHelp = function (action) {
+    if (action === 'b' || action === 'a') { this.help = false; this.cue('back'); return; }
+    if (action === 'x') {
+      this.toggleVolume('music');
+      this.cue('select');
+    } else if (action === 'y') {
+      this.toggleVolume('effects');
+      this.cue('select');
+    } else if (action === 'left' || action === 'right') {
+      this.setVolume('music', this.sound.music + (action === 'left' ? -1 : 1));
+      this.cue('menu');
+    } else if (action === 'down' || action === 'up') {
+      this.setVolume('effects', this.sound.effects + (action === 'down' ? -1 : 1));
+      this.cue('menu');
+    }
+  };
+
   App.prototype.handleTitle = function (action) {
     const items = this.menuItems();
     const m = this.menu;
     m.focus = Math.min(m.focus, items.length - 1);
     const item = items[m.focus];
-    if (action === 'up') m.focus = (m.focus + items.length - 1) % items.length;
-    else if (action === 'down') m.focus = (m.focus + 1) % items.length;
+    if (action === 'up') { m.focus = (m.focus + items.length - 1) % items.length; this.cue('menu'); }
+    else if (action === 'down') { m.focus = (m.focus + 1) % items.length; this.cue('menu'); }
     else if (action === 'left' || action === 'right' || action === 'a') {
       const step = action === 'left' ? -1 : 1;
       if (item === 'players') m.players = 2 + ((m.players - 2 + step + 3) % 3);
       else if (item === 'length') m.quick = !m.quick;
       else if (item === 'pads') m.ownPads = !m.ownPads;
-      else if (item === 'start' && action === 'a') this.openSetup();
-      else if (item === 'continue' && action === 'a') this.loadSaved();
+      else if (item === 'music' || item === 'effects') {
+        // A wraps round from loudest to off; left and right stop at the ends.
+        const next = action === 'a' ? (this.sound[item] + 1) % (SOUND_MAX + 1) : this.sound[item] + step;
+        this.setVolume(item, next);
+      } else if (item === 'start' && action === 'a') { this.cue('select'); this.openSetup(); return; }
+      else if (item === 'continue' && action === 'a') { this.cue('select'); this.loadSaved(); return; }
+      else return;
+      this.cue('menu');
     }
   };
 
@@ -190,13 +274,13 @@
   App.prototype.handleSetup = function (action) {
     const rows = this.menu.players + 1;
     const seat = this.setupFocus < this.menu.players ? this.setupFocus : null;
-    if (action === 'up') this.setupFocus = (this.setupFocus + rows - 1) % rows;
-    else if (action === 'down') this.setupFocus = (this.setupFocus + 1) % rows;
-    else if (action === 'b') { this.screen = 'title'; }
-    else if ((action === 'left' || action === 'right') && seat != null) this.cycleSeat(seat, action === 'left' ? -1 : 1);
+    if (action === 'up') { this.setupFocus = (this.setupFocus + rows - 1) % rows; this.cue('menu'); }
+    else if (action === 'down') { this.setupFocus = (this.setupFocus + 1) % rows; this.cue('menu'); }
+    else if (action === 'b') { this.screen = 'title'; this.cue('back'); }
+    else if ((action === 'left' || action === 'right') && seat != null) { this.cycleSeat(seat, action === 'left' ? -1 : 1); this.cue('menu'); }
     else if (action === 'a' || action === 'y') {
-      if (seat != null) this.openEditor(seat);
-      else if (action === 'a') this.beginSetup();
+      if (seat != null) { this.openEditor(seat); this.cue('select'); }
+      else if (action === 'a') { this.cue('select'); this.beginSetup(); }
     }
   };
 
@@ -279,17 +363,18 @@
     const row = KEYBOARD[ed.row];
     const key = this.editorKey();
     const at = row.indexOf(key);
-    if (action === 'left') ed.col = row[(at + row.length - 1) % row.length].col;
-    else if (action === 'right') ed.col = row[(at + 1) % row.length].col;
+    if (action === 'left') { ed.col = row[(at + row.length - 1) % row.length].col; this.cue('move'); }
+    else if (action === 'right') { ed.col = row[(at + 1) % row.length].col; this.cue('move'); }
     else if (action === 'up' || action === 'down') {
       ed.row = (ed.row + (action === 'up' ? KEYBOARD.length - 1 : 1)) % KEYBOARD.length;
       ed.col = this.editorKey().col;
-    } else if (action === 'a') this.editorPress(key.value);
-    else if (action === 'x') this.editorPress('del');
-    else if (action === 'y') this.editorPress('space');
-    else if (action === 'lb') this.editorPress('shift');
-    else if (action === 'rt' || action === 'view') this.closeEditor(true);
-    else if (action === 'b') this.closeEditor(false);
+      this.cue('move');
+    } else if (action === 'a') { this.editorPress(key.value); this.cue(key.value === 'done' ? 'select' : 'type'); }
+    else if (action === 'x') { this.editorPress('del'); this.cue('type'); }
+    else if (action === 'y') { this.editorPress('space'); this.cue('type'); }
+    else if (action === 'lb') { this.editorPress('shift'); this.cue('type'); }
+    else if (action === 'rt' || action === 'view') { this.closeEditor(true); this.cue('select'); }
+    else if (action === 'b') { this.closeEditor(false); this.cue('back'); }
   };
 
   // Pointer or touch on a key: focus it and press it.
@@ -301,8 +386,9 @@
   };
 
   App.prototype.handleJoin = function (action, pad) {
-    if (action === 'b') { this.screen = 'setup'; return; }
+    if (action === 'b') { this.screen = 'setup'; this.cue('back'); return; }
     if (action !== 'a') return;
+    this.cue('connect');
     const seat = this.joinSeats[this.joinIndex];
     this.bindings[seat] = pad == null ? null : pad;
     this.toast(this.seatName(seat) + (pad == null ? ' will use the keyboard or pointer' : ' has controller ' + (pad + 1)), E.PLAYER_COLORS[seat]);
@@ -347,6 +433,7 @@
       this.fitRotation();
     }
     this.banner = { text: this.player().name + "'s turn", color: this.player().color, until: this.now() + 1400 };
+    this.cue('turn');
     this.scheduleAI();
     this.save();
   };
@@ -432,19 +519,21 @@
     if (DIR_STEP[action]) {
       const [dx, dy] = DIR_STEP[action];
       const b = this.bounds();
+      const before = this.cursor;
       this.cursor = {
         x: Math.max(b.minX - 2, Math.min(b.maxX + 2, this.cursor.x + dx)),
         y: Math.max(b.minY - 2, Math.min(b.maxY + 2, this.cursor.y + dy)),
       };
+      if (this.cursor.x !== before.x || this.cursor.y !== before.y) this.cue('move');
       return;
     }
     switch (action) {
       case 'x':
-      case 'rb': this.rot = (this.rot + 1) % 4; break;
-      case 'lb': this.rot = (this.rot + 3) % 4; break;
-      case 'y': this.jumpToLegal(false); break;
-      case 'lt': this.zoom = Math.max(0.5, +(this.zoom - 0.15).toFixed(2)); break;
-      case 'rt': this.zoom = Math.min(1.8, +(this.zoom + 0.15).toFixed(2)); break;
+      case 'rb': this.rot = (this.rot + 1) % 4; this.cue('rotate'); break;
+      case 'lb': this.rot = (this.rot + 3) % 4; this.cue('rotate'); break;
+      case 'y': this.jumpToLegal(false); this.cue('jump'); break;
+      case 'lt': this.zoom = Math.max(0.5, +(this.zoom - 0.15).toFixed(2)); this.cue('zoom', -1); break;
+      case 'rt': this.zoom = Math.min(1.8, +(this.zoom + 0.15).toFixed(2)); this.cue('zoom', 1); break;
       case 'a': this.placeTile(); break;
       default: break;
     }
@@ -454,10 +543,12 @@
     if (!this.canPlaceHere()) {
       const fitsHere = this.legal.some((p) => p.x === this.cursor.x && p.y === this.cursor.y);
       this.toast(fitsHere ? "Doesn't fit this way round: rotate it" : "That tile can't go there");
+      this.cue('bad');
       return false;
     }
     const { x, y } = this.cursor;
     E.putTile(this.game, this.tile, this.rot, x, y);
+    this.cue('place');
     this.placed = { x, y };
     this.options = E.scoutOptions(this.game, x, y);
     if (!this.options.length) {
@@ -476,13 +567,14 @@
 
   App.prototype.handleScout = function (action) {
     const n = this.options.length + 1; // last choice is "no scout"
-    if (action === 'right' || action === 'down' || action === 'rb') this.optionIndex = (this.optionIndex + 1) % n;
-    else if (action === 'left' || action === 'up' || action === 'lb') this.optionIndex = (this.optionIndex + n - 1) % n;
-    else if (action === 'b') this.finishTurn();
-    else if (action === 'x') this.takeBack();
+    if (action === 'right' || action === 'down' || action === 'rb') { this.optionIndex = (this.optionIndex + 1) % n; this.cue('menu'); }
+    else if (action === 'left' || action === 'up' || action === 'lb') { this.optionIndex = (this.optionIndex + n - 1) % n; this.cue('menu'); }
+    else if (action === 'b') { this.cue('noscout'); this.finishTurn(); }
+    else if (action === 'x') { this.takeBack(); this.cue('takeback'); }
     else if (action === 'a') {
       const opt = this.currentOption();
       if (opt) E.placeScout(this.game, this.placed.x, this.placed.y, opt.f);
+      this.cue(opt ? 'scout' : 'noscout');
       this.finishTurn();
     }
   };
@@ -505,6 +597,8 @@
   App.prototype.finishTurn = function () {
     const events = E.scoreFinished(this.game);
     this.lastEvents = events;
+    const best = events.reduce((m, ev) => Math.max(m, ev.points), 0);
+    if (events.length) this.cue('score', best);
     const until = this.now() + 2200;
     events.forEach((ev) => {
       const color = ev.players.length ? this.game.players[ev.players[0]].color : '#ffffff';
@@ -523,6 +617,7 @@
     });
     this.screen = 'over';
     this.overAt = this.now();
+    this.cue('over');
     this.tile = null;
     this.clearSave();
   };
@@ -534,6 +629,7 @@
       this.screen = 'title';
       this.game = null;
       this.menu.focus = 3;
+      this.cue('select');
     }
   };
 
@@ -606,6 +702,8 @@
 
   App.SAVE_KEY = SAVE_KEY;
   App.SETUP_KEY = SETUP_KEY;
+  App.SOUND_KEY = SOUND_KEY;
+  App.SOUND_MAX = SOUND_MAX;
   App.SEAT_TYPES = SEAT_TYPES;
   App.KEYBOARD = KEYBOARD;
   App.MAX_NAME = MAX_NAME;

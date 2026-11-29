@@ -7,6 +7,7 @@
   const App = window.MesaApp;
   const { Renderer } = window.MesaRender;
   const { Input } = window.MesaInput;
+  const audio = window.MesaAudio.create();
 
   function storage() {
     try {
@@ -26,7 +27,7 @@
     setup: $('setup'), seats: $('seats'), keyboard: $('keyboard'), kbTitle: $('kb-title'), kbField: $('kb-field'), kbKeys: $('kb-keys'),
     hud: $('hud'), turn: $('turn'), preview: $('preview'), deck: $('deck-count'), scores: $('scores'), hints: $('hints'), side: $('side'),
     over: $('over'), winner: $('winner'), ranking: $('ranking'), finalList: $('final-list'),
-    help: $('help'), banner: $('banner'), toasts: $('toasts'),
+    help: $('help'), helpSound: $('help-sound'), banner: $('banner'), toasts: $('toasts'),
   };
 
   const app = new App({ storage: storage() });
@@ -38,7 +39,11 @@
     if (pad != null && action === 'a') lastPadA = Date.now();
     if (pad != null && action === 'b') lastPadB = Date.now();
     app.handle(action, pad);
+    audio.unlock();
   });
+
+  // Browsers only start sound after a press, click or key: try on every one until it runs.
+  ['pointerdown', 'keydown', 'touchend', 'click'].forEach((type) => window.addEventListener(type, () => audio.unlock(), true));
 
   // A real keyboard types straight into the name box (arrows still move on the on-screen keys).
   window.addEventListener('keydown', (e) => {
@@ -126,6 +131,15 @@
   const SEAT_LABELS = { human: 'Human', easy: 'AI · Easy', medium: 'AI · Medium', hard: 'AI · Hard' };
   const aiTag = (p) => (p.ai ? ' <span class="ai-tag">AI ' + AI.LEVEL_NAMES[p.ai] + '</span>' : '');
 
+  function volumeText(level) {
+    if (!level) return 'Off';
+    return '<span class="vol">' + '▮'.repeat(level) + '<span class="vol-off">' + '▮'.repeat(App.SOUND_MAX - level) + '</span></span>';
+  }
+
+  function soundWaiting() {
+    return audio.available() && !audio.running() && (app.sound.music > 0 || app.sound.effects > 0);
+  }
+
   function menuHtml() {
     const items = app.menuItems();
     const values = {
@@ -134,6 +148,8 @@
       pads: ['Controllers', app.menu.ownPads ? 'One each' : 'Pass one around'],
       start: ['New game', null],
       continue: ['Continue saved game', null],
+      music: ['Music', volumeText(app.sound.music)],
+      effects: ['Sound effects', volumeText(app.sound.effects)],
     };
     return items.map((item, i) => {
       const [label, value] = values[item];
@@ -170,7 +186,7 @@
     const p = app.player();
     if (app.isAITurn()) {
       return '<span class="hint-label" style="border-color:' + p.color + '">' + esc(p.name) + ' (AI ' + AI.LEVEL_NAMES[p.ai] + ') is playing…</span>' +
-        button('rt', 'Zoom', ['lt', 'rt']) + button('view', 'Help');
+        button('rt', 'Zoom', ['lt', 'rt']) + button('view', 'Help & sound');
     }
     if (app.phase === 'scout') {
       const opt = app.currentOption();
@@ -178,10 +194,10 @@
       return '<span class="hint-label" style="border-color:' + p.color + '">' + label + '</span>' +
         '<button type="button" class="hud-button" data-action="left">◀</button>' +
         '<button type="button" class="hud-button" data-action="right">▶ Choose</button>' +
-        button('a', 'Confirm') + button('b', 'No scout') + button('x', 'Take tile back') + button('view', 'Help');
+        button('a', 'Confirm') + button('b', 'No scout') + button('x', 'Take tile back') + button('view', 'Help & sound');
     }
     return button('a', 'Place') + button('x', 'Rotate') + button('y', 'Next fit') +
-      button('rt', 'Zoom', ['lt', 'rt']) + button('view', 'Help');
+      button('rt', 'Zoom', ['lt', 'rt']) + button('view', 'Help & sound');
   }
 
   let lastKey = '';
@@ -191,7 +207,7 @@
     const sig = JSON.stringify([
       scr, app.menu, app.hasSave(), app.joinIndex, app.bindings, app.help, input.connected,
       app.setup, app.setupFocus, app.editor, app.isAITurn(), !!app.aiPlan,
-      app.phase, app.tile, app.rot, app.optionIndex, app.options.length,
+      app.phase, app.tile, app.rot, app.optionIndex, app.options.length, app.sound, soundWaiting(),
       game && game.players.map((p) => [p.score, p.scouts]), game && game.current, game && game.deck.length,
     ]);
     if (sig !== lastKey) {
@@ -208,6 +224,11 @@
         el.padNote.innerHTML = input.connected
           ? input.connected + (input.connected === 1 ? ' controller' : ' controllers') + ' ready. ' + glyph('a') + ' to choose, D-pad to move.'
           : 'Press ' + glyph('a') + ' on a controller to wake it up (or use the arrow keys and Enter).';
+        if (soundWaiting()) el.padNote.innerHTML += '<br><span class="sound-wait">Sound starts after your first press. If it stays quiet, click once with the pointer.</span>';
+      }
+      if (app.help) {
+        el.helpSound.innerHTML = '<b>Sound</b> &nbsp; ' + glyph('x') + ' Music ' + volumeText(app.sound.music) + ' <span class="glyph stick">◀ ▶</span>' +
+          ' &nbsp; ' + glyph('y') + ' Effects ' + volumeText(app.sound.effects) + ' <span class="glyph stick">▲ ▼</span>';
       }
       if (scr === 'setup') el.seats.innerHTML = seatsHtml();
       if (app.editor) {
@@ -273,6 +294,8 @@
   function frame(t) {
     input.poll(t);
     app.tick();
+    audio.setLevels(app.sound.music, app.sound.effects);
+    app.sounds.splice(0).forEach((cue, i) => audio.play(cue.name, cue.arg, i * 0.14));
     updateDom();
     renderer.draw(app, t);
     requestAnimationFrame(frame);

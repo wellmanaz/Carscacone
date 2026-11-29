@@ -298,3 +298,9 @@ h2 { margin: 0 0 0.8rem; font-size: 2rem; }
 .rules li { margin: 0.2rem 0; }
 .controls { border-collapse: collapse; margin-top: 0.4rem; }
 .controls td { padding: 0.2rem 1rem 0.2rem 0; }
+
+/* Sound volume bars (title menu and help) */
+.vol { letter-spacing: 0.08em; color: var(--accent); }
+.vol .vol-off { color: rgba(255, 230, 200, 0.18); }
+.sound-wait { color: var(--accent); }
+.sound-row { font-size: 1.15rem; }

@@ -20,7 +20,7 @@
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
     Enter: 'a', ' ': 'a', Escape: 'b', Backspace: 'b',
     x: 'x', r: 'x', y: 'y', n: 'y', q: 'lb', e: 'rb',
-    '-': 'lt', _: 'lt', '=': 'rt', '+': 'rt', h: 'view', '?': 'view',
+    '-': 'lt', _: 'lt', '=': 'rt', '+': 'rt', h: 'view', '?': 'view', m: 'mute',
     // Edge on Xbox can also send controller presses as these key names.
     GamepadA: 'a', GamepadB: 'b', GamepadX: 'x', GamepadY: 'y',
     GamepadLeftShoulder: 'lb', GamepadRightShoulder: 'rb',

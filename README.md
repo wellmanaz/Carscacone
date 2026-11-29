@@ -50,9 +50,19 @@ The computer players look at every spot and rotation for their tile and every sc
 | LT / RT | − / = | Zoom out / in |
 | B | Esc | No scout this turn |
 | X (after placing) | R | Take the tile back |
-| View | H | Rules and controls |
+| View | H | Rules, controls and the sound switches |
+| — | M | All sound off / back on |
 
 The Menu button is left free on purpose because Edge on Xbox uses it.
+
+## Sound
+
+The music (a slow desert-frontier tune: picked chords, a soft flute line, shaker and tom) and the sound effects are original and synthesised in the browser by `js/audio.js`; there are no audio files.
+
+- **Title menu:** Music and Sound effects rows, each a volume from Off to 5 bars. Left and right change it, A steps it up and wraps round to Off.
+- **During a game:** press View for the help screen. X switches the music off or back on, Y does the same for effects, the stick left/right sets the music volume and up/down the effects volume.
+- Settings are remembered on that browser.
+- Browsers only start sound after a press. Any button, key or click does it; if the console's browser doesn't count controller presses, one click with the pointer will.
 
 ## Rules
 
@@ -88,6 +98,7 @@ Most points wins.
 | `js/ai.js` | Computer players (easy, medium, hard) |
 | `js/render.js` | Canvas drawing of tiles, scouts and the board |
 | `js/input.js` | Gamepad polling (standard layout), keyboard |
+| `js/audio.js` | Music and sound effects, synthesised with the Web Audio API |
 | `js/ui.js` | Connects it all to the page |
 | `test/` | `node --test` tests for the rules, the turn flow, the computer players and the drawing code |
 
@@ -108,3 +119,4 @@ Proof of concept. What has been checked and what hasn't:
 - Computer moves take under 50 ms each on a PC in Node; how long they take on the console is unknown.
 - **Not yet tried on a real Xbox.** Unknowns: whether Edge on Xbox hands controller input to the page without switching to game controls, whether it reports more than one controller to a web page, how Back (B) behaves in browsing mode (the game catches Back and treats it as B, and saves every turn in case the page is left), and how it performs on the console.
 - Not tried in Safari or Firefox.
+- Sound: the music loop and every effect are run against a stand-in for the Web Audio API in the tests, and their levels were measured with a rough offline render. Nobody has listened to them on a TV yet.
