@@ -15,7 +15,7 @@
       <p class="tagline">Map the desert one tile at a time.</p>
       <ul id="menu" class="menu"></ul>
       <p class="note" id="pad-note"></p>
-      <p class="note small">On Xbox: if the controller drives a pointer instead of this menu, try holding the Menu button (three lines) to hand it to the game. The pointer works too: point and press A.</p>
+      <p class="note small" id="device-note">On Xbox: if the controller drives a pointer instead of this menu, try holding the Menu button (three lines) to hand it to the game. The pointer works too: point and press A.</p>
       <button type="button" class="link-button" id="fullscreen">Full screen</button>
     </div>
   </section>
@@ -24,7 +24,7 @@
     <div class="title-card">
       <h2>Who's playing?</h2>
       <ul id="seats" class="menu seats"></ul>
-      <p class="note small"><span class="glyph a">A</span> change name &nbsp; <span class="glyph stick">◀ ▶</span> human or AI level &nbsp; <span class="glyph b">B</span> back</p>
+      <p class="note small" id="setup-note"><span class="glyph a">A</span> change name &nbsp; <span class="glyph stick">◀ ▶</span> human or AI level &nbsp; <span class="glyph b">B</span> back</p>
     </div>
   </section>
 
@@ -33,16 +33,16 @@
       <h2 id="kb-title"></h2>
       <div id="kb-field" class="kb-field"></div>
       <div id="kb-keys" class="kb-keys"></div>
-      <p class="note small"><span class="glyph a">A</span> type &nbsp; <span class="glyph x">X</span> delete &nbsp; <span class="glyph y">Y</span> space &nbsp; <span class="glyph shoulder">LB</span> shift &nbsp; <span class="glyph shoulder">RT</span> done &nbsp; <span class="glyph b">B</span> cancel</p>
+      <p class="note small" id="kb-note"><span class="glyph a">A</span> type &nbsp; <span class="glyph x">X</span> delete &nbsp; <span class="glyph y">Y</span> space &nbsp; <span class="glyph shoulder">LB</span> shift &nbsp; <span class="glyph shoulder">RT</span> done &nbsp; <span class="glyph b">B</span> cancel</p>
     </div>
   </section>
 
   <section id="join" class="screen" hidden>
     <div class="title-card">
       <h2 id="join-prompt"></h2>
-      <p class="note">Each player presses A on their own controller, in turn.</p>
+      <p class="note" id="join-note">Each player presses A on their own controller, in turn.</p>
       <ul id="join-list" class="join-list"></ul>
-      <p class="note small"><span class="glyph b">B</span> back</p>
+      <p class="note small" id="join-back"><span class="glyph b">B</span> back</p>
     </div>
   </section>
 
@@ -53,8 +53,8 @@
         <div class="panel-label">Your tile</div>
         <canvas id="preview" width="200" height="200"></canvas>
         <div class="rotate-row">
-          <button type="button" data-action="lb" class="hud-button"><span class="glyph shoulder">LB</span> ⟲</button>
-          <button type="button" data-action="rb" class="hud-button">⟳ <span class="glyph shoulder">RB</span></button>
+          <button type="button" data-action="lb" class="hud-button" id="rot-left"><span class="glyph shoulder">LB</span> ⟲</button>
+          <button type="button" data-action="rb" class="hud-button" id="rot-right">⟳ <span class="glyph shoulder">RB</span></button>
         </div>
         <div id="deck-count" class="deck-count"></div>
       </div>
@@ -71,7 +71,7 @@
       <h2 id="winner"></h2>
       <ol id="ranking" class="ranking"></ol>
       <div id="final-list" class="final-list"></div>
-      <p class="note"><button type="button" class="hud-button" data-action="a"><span class="glyph a">A</span> New game</button></p>
+      <p class="note"><button type="button" class="hud-button" data-action="a" id="over-new"><span class="glyph a">A</span> New game</button></p>
     </div>
   </section>
 
@@ -89,7 +89,7 @@
         <li>At the end, unfinished trails score 1 per tile, mesas 1 per tile and spring, oases 1 per tile around them.</li>
         <li>AI players take their own turns. Easy makes plenty of mistakes; Hard plays to beat the leader.</li>
       </ul>
-      <table class="controls">
+      <table class="controls" id="help-controls">
         <tr><td><span class="glyph stick">D-pad / stick</span></td><td>Move</td></tr>
         <tr><td><span class="glyph a">A</span></td><td>Place tile / confirm</td></tr>
         <tr><td><span class="glyph x">X</span> <span class="glyph shoulder">RB</span> <span class="glyph shoulder">LB</span></td><td>Rotate</td></tr>
@@ -99,7 +99,7 @@
         <tr><td><span class="glyph shoulder">View</span></td><td>This help (and the sound switches)</td></tr>
       </table>
       <p class="note sound-row" id="help-sound"></p>
-      <p class="note small">Press <span class="glyph b">B</span> or <span class="glyph a">A</span> to close. On a keyboard, M turns all sound off and on.</p>
+      <p class="note small" id="help-close">Press <span class="glyph b">B</span> or <span class="glyph a">A</span> to close. On a keyboard, M turns all sound off and on.</p>
     </div>
   </section>
 

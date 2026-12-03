@@ -250,6 +250,15 @@ h2 { margin: 0 0 0.8rem; font-size: 2rem; }
 .glyph.x { background: #3c8ce7; color: #fff; }
 .glyph.y { background: #f5c518; }
 .glyph.shoulder, .glyph.stick { border-radius: 0.35em; background: #c9c3d6; }
+/* A keyboard key, for the directions shown on a PC. */
+.glyph.key {
+  border-radius: 0.3em;
+  background: #2b2433;
+  color: #f4ece2;
+  border: 1px solid #8a8096;
+  box-shadow: 0 2px 0 #8a8096;
+  font-weight: 700;
+}
 
 .banner {
   position: fixed;

@@ -3,6 +3,9 @@
  * Gamepads use the browser's "standard" button layout (Xbox controllers report it).
  * The Menu button (index 9) is left alone: Edge on Xbox uses it to switch
  * between browsing controls and game controls.
+ * input.device says which directions to show: 'pad' on an Xbox (its browser
+ * says Xbox in its user agent) or once a controller is used on a PC, 'keys'
+ * on a PC until then, and again whenever a key is pressed (on a PC).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -61,19 +64,27 @@
     this.fromKeyPad = {};
     this.connected = 0;
     this.keyboard = !!target;
+    const ua = o.userAgent != null ? o.userAgent : (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+    this.onXbox = /xbox/i.test(ua);
+    this.device = this.onXbox ? 'pad' : 'keys';
     if (target) {
       target.addEventListener('keydown', (e) => {
+        // Any real key (not one of Edge's Gamepad* names) means a keyboard is in
+        // use, except on an Xbox, where the controller may send keys of its own.
+        if (e.key && !/^Gamepad/.test(e.key) && !this.onXbox) this.device = 'keys';
         const action = KEYS[e.key] || KEYS[e.key && e.key.toLowerCase && e.key.toLowerCase()];
         if (!action) return;
         e.preventDefault();
         if (e.repeat && !REPEATS[action]) return;
         if (/^Gamepad/.test(e.key)) {
+          this.device = 'pad';
           // Same press may also arrive through the Gamepad API: let only one through.
           if (Date.now() - (this.fromPad[action] || 0) < DEDUPE_MS) return;
           this.fromKeyPad[action] = Date.now();
         }
         this.fire(action, null);
       });
+      if (target.addEventListener) target.addEventListener('gamepadconnected', () => { this.device = 'pad'; });
     }
   }
 
@@ -92,6 +103,7 @@
       count++;
       const idx = pad.index != null ? pad.index : i;
       const held = readPad(pad);
+      if (Object.keys(held).length) this.device = 'pad';
       const prev = this.state[idx] || (this.state[idx] = {});
       Object.keys(held).forEach((action) => {
         const s = prev[action];
